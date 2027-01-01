@@ -620,6 +620,13 @@ def origem_certa(x, onde, avisos):
 SO_DO_VIVO = ('id', 'pos', 'nome', 'sexo', 'rel', 'relacao', 'lado', 'par', 'par_id', 'nivel', 'ordem', 'mesmo_que', 'filho_de', 'irmao_de', 'casou_com', 'novo', 'anotado', 'mudado', 'filhos', 'irmaos', 'pares', 'outro_lado')
 
 
+def acerta_causa(x, vivo):
+    """A causa da morte é uma frase, e só de quem já morreu: sai da ficha de quem está vivo, também com --com-vivos."""
+    v = x.pop('causa', None)
+    if isinstance(v, str) and v.strip() and not vivo:
+        x['causa'] = v.strip()
+
+
 def parente(x, geracao, hoje, tratados, nomes, com_vivos=False):
     """Irmão, tio, sobrinho ou outro par. Se está vivo, ou pode estar, ficam só o nome, o sexo e o lugar na família. Com com_vivos, fica tudo."""
     x = dict(x)
@@ -632,6 +639,7 @@ def parente(x, geracao, hoje, tratados, nomes, com_vivos=False):
             x[k] = [parente(y, g, hoje, tratados, nomes, com_vivos) for y in fichas_de(x, k)]
     if x.get('outro_lado'):  # o outro pai ou a outra mãe de um meio-irmão, e quem vem acima: cada um com a posição na árvore do irmão
         x['outro_lado'] = [parente(y, geracao + ger(y['pos']) - 1, hoje, tratados, nomes, com_vivos) for y in fichas_de(x, 'outro_lado') if isinstance(y.get('pos'), int) and not isinstance(y['pos'], bool) and y['pos'] > 1]
+    acerta_causa(x, vivo)
     if vivo and not com_vivos:
         nomes.update({n: x.get('sexo') for n in ditos_assim(x.get('outros_nomes'))})  # sai da ficha, mas ainda precisa sair dos textos
         civis = de_registro(x.get('outros_nomes'))
@@ -1533,7 +1541,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None, com_vivos=False, so_nomes=Fa
         raiz_g = raiz_grupo[pos]
         canon = por_pos_todos[raiz_g]
         if pos != raiz_g and not grupo_vivo[raiz_g]:
-            for k in ('sexo', 'anos', 'nasc', 'morte', 'titulo', 'id', 'retrato'):
+            for k in ('sexo', 'anos', 'nasc', 'morte', 'causa', 'titulo', 'id', 'retrato'):
                 if not p.get(k) and canon.get(k):
                     p[k] = dict(canon[k]) if isinstance(canon[k], dict) else canon[k]
             if not p.get('outros_nomes') and canon.get('outros_nomes'):
@@ -1568,6 +1576,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None, com_vivos=False, so_nomes=Fa
             continue
         if p['vivo']:
             p['nivel'] = p.get('nivel') or 'certo'
+        acerta_causa(p, p['vivo'])
         origem_certa(p, f'{pos} {p["nome"]}', avisos)
         if p.get('nivel') not in NIVEIS:
             avisos.append(f'{pos} {p["nome"]}: nível desconhecido ({p.get("nivel")}), virou "familia"')
